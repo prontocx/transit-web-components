@@ -1,0 +1,37 @@
+name: CI
+
+on: push
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  betterleaks:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+
+      - name: Install betterleaks
+        env:
+          VERSION: 1.6.1
+          SHA256: fbefc700a0bd4522cc952dd2a8f259cdb80526d7e60114aca19bb2d6fdc80f81
+        run: |
+          cd "$RUNNER_TEMP"
+          curl -sSfL -o betterleaks.tar.gz "https://github.com/betterleaks/betterleaks/releases/download/v${VERSION}/betterleaks_${VERSION}_linux_x64.tar.gz"
+          echo "${SHA256}  betterleaks.tar.gz" | sha256sum -c -
+          tar xzf betterleaks.tar.gz betterleaks
+          install -D -m 755 betterleaks "$RUNNER_TEMP/bin/betterleaks"
+          echo "$RUNNER_TEMP/bin" >> "$GITHUB_PATH"
+
+      - name: Scan git history for secrets
+        run: betterleaks git . --git-workers=4 --redact
